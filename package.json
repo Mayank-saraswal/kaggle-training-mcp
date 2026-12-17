@@ -1,6 +1,19 @@
 {
-  "name":"kaggle-training-mcp","private":true,"version":"1.0.0","type":"module",
-  "engines":{"node":"24.x"},
-  "scripts":{"test":"node --test tests/*.test.js"},
-  "dependencies":{"@vercel/blob":"2.9.0","ajv":"8.20.0"}
+  "name": "kaggle-training-mcp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "ajv": "8.20.0"
+  },
+  "overrides": {
+    "zod": "4.6.7"
+  }
 }
