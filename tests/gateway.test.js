@@ -66,11 +66,28 @@ test('OAuth discovery, callback restrictions, PKCE, code replay, rotating refres
   };
   const page = await call('/authorize?' + new URLSearchParams(params));
   assert.equal(page.status, 200);
+  assert.equal(page.headers.get('referrer-policy'), 'strict-origin');
   const ticket = (await page.text()).match(/name="ticket" value="([^"]+)"/)?.[1];
   assert.ok(ticket);
   const allow = (password) =>
     call('/authorize', { ...form({ ticket, password }), headers: { origin: base } });
-  assert.equal((await allow('incorrect')).status, 403);
+  const wrong = await allow('incorrect');
+  assert.equal(wrong.status, 403);
+  assert.match((await wrong.json()).error_description, /Owner key/);
+  for (const origin of ['null', 'https://example.org', undefined]) {
+    const denied = await call('/authorize', {
+      ...form({ ticket, password: key }),
+      headers: origin ? { origin } : {},
+    });
+    assert.equal(denied.status, 403);
+    assert.match((await denied.json()).error_description, /origin/);
+  }
+  const stale = await call('/authorize', {
+    ...form({ ticket: 'invalid', password: key }),
+    headers: { origin: base },
+  });
+  assert.equal(stale.status, 403);
+  assert.match((await stale.json()).error_description, /expired/);
   const result = await allow(key);
   assert.equal(result.status, 303);
   const callback = new URL(result.headers.get('location'));
