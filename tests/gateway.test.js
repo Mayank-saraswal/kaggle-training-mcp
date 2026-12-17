@@ -280,3 +280,27 @@ test('upload uses PUT to storage without API credentials and fails closed on oth
   target = 'http://example.org';
   await assert.rejects(client.upload('test.txt', 'hello'));
 });
+
+test('missing slug 403 requires a full owner listing, never overwrites or retries an update', async () => {
+  const c = mock();
+  let writes = 0;
+  let last = { kernels: [{ ref: 'owner/small-test-job' }] };
+  c.rpc = async (_, method, p) => {
+    if (method === 'GetKernel') throw new SafeError('Kaggle HTTP 403');
+    if (method === 'ListKernels') {
+      assert.equal(p.group, 'PROFILE');
+      return p.pageToken ? last : { kernels: [{ref:'owner/test'}], nextPageToken:'next' };
+    }
+    assert.equal(method, 'SaveKernel');
+    writes++;
+    return { ref: p.slug, versionNumber: 1 };
+  };
+  await assert.rejects(invoke('train', task, c), /free notebook/);
+  last = {};
+  await assert.rejects(invoke('train', task, c), /verify/);
+  last = { kernels: [] };
+  await assert.rejects(invoke('train', {...task, expectedVersion:1}, c), /403/);
+  assert.equal(writes, 0);
+  assert.equal((await invoke('train', task, c)).version, 1);
+  assert.equal(writes, 1);
+});
